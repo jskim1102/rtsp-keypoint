@@ -41,12 +41,18 @@ COPY app ./app
 COPY alembic ./alembic
 COPY alembic.ini ./
 COPY --chmod=0755 docker-entrypoint.sh /app/docker-entrypoint.sh
-RUN sed -i 's/\r$//' /app/docker-entrypoint.sh \
-    && sed -i '1s/^\xEF\xBB\xBF//' /app/docker-entrypoint.sh \
-    && chmod 0755 /app/docker-entrypoint.sh
+# Git 설정을 무시한 Windows checkout도 복구한다. CRLF/CR과 UTF-8 BOM을
+# 이미지 안에서 제거하고, COPY --chmod로 호스트 파일 모드에 의존하지 않는다.
+RUN python -c "from pathlib import Path; p=Path('/app/docker-entrypoint.sh'); data=p.read_bytes().removeprefix(b'\xef\xbb\xbf').replace(b'\r\n', b'\n').replace(b'\r', b'\n'); p.write_bytes(data)"
 
 EXPOSE 8000
 
-# 기동 시 alembic upgrade head 로 스키마 적용 후 uvicorn (init_db create_all 아님).
+# 절대경로의 /bin/sh로 실행해 shebang·호스트 실행권한에 의존하지 않는다.
+# 스크립트의 exec "$@"가 uvicorn을 PID 1로 교체한다.
 ENTRYPOINT ["/bin/sh", "/app/docker-entrypoint.sh"]
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# SSE 연결이 열려 있으면 uvicorn 이 종료에서 멈춘다 — 8초 뒤 남은 연결을 끊고 내려간다.
+# 그 뒤에 종료 처리(추론 정리 — main.py 의 stream_manager.shutdown)가 돈다.
+# Docker 강제 종료(10초)까지 남는 시간은 약 2초다 — 정리가 그보다 길면 강제 종료된다 (볼륨의 DB · 모델에는 영향 없음).
+# 화면 · 추론 WS · 추론을 모두 켠 채 재 보니 전체 8.5초, 종료 코드 0 이었다 (2026-12-05).
+# 그래도 느린 PC 를 위해 compose 의 backend 에 stop_grace_period 15초를 두었다 (docker-compose.yml).
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--timeout-graceful-shutdown", "8"]

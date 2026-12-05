@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { apiBase } from "./useApi";
+import { sameOriginWsUrl } from "../utils/sameOriginWs";
 import type { KeypointPerson } from "../components/KeypointOverlay";
 
 /**
@@ -8,7 +8,7 @@ import type { KeypointPerson } from "../components/KeypointOverlay";
  * deepeye 원본 WS 는 raw JPEG(binary) + detections(text) 둘 다 받았지만, 여기선 영상이
  * WHEP `<video>` 로 따로 오므로 이 WS 는 **text(detections JSON) 만** 파싱한다(binary 무시).
  *
- *   ws://<host>:<VITE_API_PORT>/api/ipcams/{streamKey}/ws
+ *   wss://<화면과 같은 출처>/api/ipcams/{streamKey}/ws  (http 개발 서버에서는 ws://)
  *   ← { type:"detections", items:[...], frame:{w,h} }
  *
  * - `active=false` 면 연결하지 않고(백엔드 캡처 안 띄움) items 를 즉시 비운다.
@@ -55,8 +55,8 @@ export function useDetectionWs(streamKey: string, active: boolean): DetectionStr
       detArrivalsRef.current = arr;
       setDetFps(arr.length / (DET_FPS_WINDOW_MS / 1000));
     }, 1000);
-    // ws URL = apiBase() 의 http→ws 치환 (동일 host:VITE_API_PORT).
-    const wsUrl = `${apiBase().replace(/^http/, "ws")}/api/ipcams/${streamKey}/ws`;
+    // 같은 출처의 프록시로 붙는다 — 스킴은 화면 주소를 따른다(https → wss, http → ws).
+    const wsUrl = sameOriginWsUrl(`/api/ipcams/${streamKey}/ws`);
 
     const connect = () => {
       if (unmounted) return;

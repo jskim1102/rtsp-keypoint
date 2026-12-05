@@ -1,4 +1,4 @@
-# rtsp-detection backend deps — rtsp-streaming base(WebRTC/mediamtx control plane + CRUD/DB)
+# rtsp-keypoint backend deps — rtsp-streaming base(WebRTC/mediamtx control plane + CRUD/DB)
 # + deepeye-lite detection(YOLO 추론 별도 프로세스 + RTSP 캡처).
 # 버전은 .sources/ai-monitoring(streaming) + .sources/deepeye-lite(detection) 정본에서 가져옴; alembic/pytest 는 net-new(미고정).
 fastapi==0.135.2
